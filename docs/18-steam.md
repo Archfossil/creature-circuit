@@ -9,7 +9,7 @@
 | Consoles? | Not a goal |
 | Phones? | Not the main plan, but not ruled out: the browser version keeps supporting them for now |
 | Budget | None to speak of |
-| Creature art | Built in code by Claude, from images provided |
+| Creature art | Real 3D models made from the user's sketches, with free hosted AI tools, kept light enough for phones. See [19-sketch-to-model.md](19-sketch-to-model.md) (decided 2026-11-28) |
 | The browser version | Kept and worked on for now; retired after the Steam release, with a way to bring saves across |
 
 ## Proposed: the same game, in a desktop wrapper
