@@ -4,6 +4,7 @@ import { isMobile } from './engine';
 import { buildCreature, flash, unflash, type CreatureRig } from './creatureModel';
 import { buildTrainer, type TrainerLook, type TrainerRig } from './trainerModel';
 import { attackFx } from './attackFx';
+import { arenaMaterials, arenaTint, buildScenery, disposeScenery, groundMaterial, type Quality } from './scenery';
 import { SPECIES_BY_ID } from '../data/species';
 import { BIOME_INFO } from '../data/content';
 import { TYPE_COLOR } from '../data/types';
@@ -38,6 +39,11 @@ export class BattleView implements SceneView {
   camera = new THREE.PerspectiveCamera(isMobile ? 50 : 40, innerWidth / innerHeight, 0.1, 300);
   private rigs: [CreatureRig | null, CreatureRig | null] = [null, null];
   private props = new THREE.Group();
+  private scenery: THREE.Group | null = null;
+  private groundMat = groundMaterial();
+  private sun: THREE.DirectionalLight;
+  /** The graphics setting: how much scenery to draw and how sharp the shadows are. Read at each `setup`. */
+  quality: Quality = isMobile ? 'fast' : 'balanced';
   private trainers: [TrainerRig | null, TrainerRig | null] = [null, null];
   private arena!: THREE.Mesh;
   private ring!: THREE.Mesh;
@@ -53,8 +59,9 @@ export class BattleView implements SceneView {
     const sun = new THREE.DirectionalLight('#fff2dc', 2.6);
     sun.position.set(6, 12, 8);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    const sc = sun.shadow.camera; sc.left = -10; sc.right = 10; sc.top = 10; sc.bottom = -10;
+    this.sun = sun;
+    sun.shadow.mapSize.setScalar(1024);
+    const sc = sun.shadow.camera; sc.left = -13; sc.right = 13; sc.top = 13; sc.bottom = -13;
     sun.shadow.bias = -0.001;
     const rim = new THREE.DirectionalLight('#9fc6ff', 1.2);
     rim.position.set(-6, 5, -8);
@@ -68,9 +75,9 @@ export class BattleView implements SceneView {
     });
     this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(120, 24, 12), this.skyMat));
 
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshStandardMaterial({ color: '#7fb069', roughness: 1 }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 40), this.groundMat);
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.31; ground.receiveShadow = true; ground.name = 'ground';
-    this.arena = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.6, 0.6, 32), new THREE.MeshStandardMaterial({ color: '#e9dcbc', roughness: 0.9, flatShading: true }));
+    this.arena = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.6, 0.6, 48), arenaMaterials());
     this.arena.position.y = -0.3; this.arena.receiveShadow = true;
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(6.25, 0.12, 6, 48), new THREE.MeshStandardMaterial({ color: '#2b2a33' }));
     this.ring.rotation.x = Math.PI / 2; this.ring.position.y = 0.0;
@@ -90,8 +97,8 @@ export class BattleView implements SceneView {
     this.props.clear();
     this.arena.scale.set(1, 1, 1); this.ring.scale.set(1, 1, 1); this.ringShrink = 0;
     const bc = new THREE.Color(BIOME_INFO[biome].color);
-    (this.scene.getObjectByName('ground') as THREE.Mesh).material = new THREE.MeshStandardMaterial({ color: bc, roughness: 1, flatShading: true });
-    (this.arena.material as THREE.MeshStandardMaterial).color.set(arenaType ? '#f3ead6' : bc.clone().lerp(new THREE.Color('#efe6cf'), 0.65));
+    this.groundMat.color.set(bc);
+    arenaTint(arenaType ? '#fbf4e4' : bc.clone().lerp(new THREE.Color('#f4ecd8'), 0.78));
     (this.ring.material as THREE.MeshStandardMaterial).color.set(arenaType ? TYPE_COLOR[arenaType] : '#2b2a33');
     const top = night ? (biome === 'cloud' ? '#1a0b2e' : '#0e1838') : biome === 'volcanic' ? '#e07a4a' : biome === 'tundra' ? '#9fc3e0' : biome === 'cloud' ? '#7a4aa8' : biome === 'deepwood' ? '#0f1a12' : '#5fb4e8';
     const bottom = night ? (biome === 'cloud' ? '#5b2a7a' : '#3a4a7a') : biome === 'volcanic' ? '#ffcf9a' : biome === 'swamp' ? '#cfe0c0' : biome === 'cloud' ? '#f6c3e4' : biome === 'deepwood' ? '#2b3d27' : '#f4e8cf';
@@ -99,26 +106,12 @@ export class BattleView implements SceneView {
     this.skyMat.uniforms.bottom.value.set(bottom);
     (this.scene.fog as THREE.Fog).color.set(bottom);
     this.hemi.intensity = night ? 0.8 : 1.4;
-    // props ring
-    const n = isMobile ? 16 : 26;
-    for (let i = 0; i < n; i++) {
-      // arc behind and beside the arena only — never between camera and creatures
-      const a = Math.PI * (1.05 + (i / n) * 0.9) + Math.random() * 0.1;
-      const r = 12 + Math.random() * 12;
-      const x = Math.cos(a) * r * 1.3, z = Math.sin(a) * r - 2;
-      let m: THREE.Mesh;
-      if (['forest', 'grove', 'swamp', 'meadow', 'river', 'lake', 'tundra', 'deepwood'].includes(biome)) {
-        m = new THREE.Mesh(new THREE.ConeGeometry(1 + Math.random(), 3 + Math.random() * 3, 6), new THREE.MeshStandardMaterial({ color: biome === 'tundra' ? '#5c7f6e' : biome === 'deepwood' ? '#15291b' : '#2f6b3a', flatShading: true }));
-        m.position.set(x, 1.5, z);
-      } else {
-        const s = 0.8 + Math.random() * 2.2;
-        m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), new THREE.MeshStandardMaterial({ color: biome === 'volcanic' ? '#3a3230' : biome === 'canyon' || biome === 'badlands' ? '#b8693a' : '#9a958c', flatShading: true }));
-        m.position.set(x, s * 0.4, z);
-        m.scale.y = 0.6 + Math.random();
-      }
-      m.castShadow = true;
-      this.props.add(m);
-    }
+    // the surroundings: trees, rocks, grass and the like, for this biome (scenery.ts)
+    if (this.scenery) disposeScenery(this.scenery);
+    this.scenery = buildScenery(biome, this.quality, this.groundMat);
+    const shadowSize = this.quality === 'fast' ? 1024 : 2048;
+    if (this.sun.shadow.mapSize.x !== shadowSize) { this.sun.shadow.mapSize.setScalar(shadowSize); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+    this.scene.add(this.scenery);
     if (arenaType) {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;

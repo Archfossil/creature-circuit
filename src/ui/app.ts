@@ -132,6 +132,7 @@ export class App {
   constructor(root: HTMLElement) {
     const resumeRoom = sessionRoom();
     this.engine = new Engine(root);
+    this.engine.setQuality(settings().graphics);
     this.world = new WorldView(this.engine.canvas);
     this.battleView = new BattleView();
     this.engine.setView(this.world);
@@ -1992,6 +1993,7 @@ export class App {
       ringTimer.title = `${left} of ${total} rounds left ${timer.leftHint}`;
     };
     if (timer) showRing(ringLeft(b)!, ringRounds(b)!);
+    bv.quality = settings().graphics;
     bv.setup(b.biome as never, arenaType, W.weather(s).id === 'aurora' || (ctx.city && screens().darkArena?.(ctx.city)) || timeOfDay(s.turn) === 'night');
     // trainer minis: only when the opponent is a trainer of some kind
     const foeSide = b.sides[1];
@@ -4190,7 +4192,7 @@ export class App {
       this.watchedLog ? tile('👀', 'Last Watched Battle', 'The log of the last battle you watched (until you reload the page).', '', () => { close(); this.battleLogSheet(this.watchedLog!); }) : null,
       this.watching ? null : tile('🧢', 'Trainer Look', 'Skin, hair, hat, top, patterns and colours for your mini.', '', () => { close(); this.trainerLookSheet(); }),
       tile('❓', 'How to Play', 'The full guide, by topic: basics, creatures, battles, places, multiplayer.', '', () => { close(); this.howToPlay(); }),
-      tile('⚙️', 'Settings', 'Sound and volume, dice speed, motion, double-tap travel.', '', () => { close(); this.settingsSheet(); }),
+      tile('⚙️', 'Settings', 'Graphics, sound and volume, dice speed, motion, double-tap travel.', '', () => { close(); this.settingsSheet(); }),
       tile('📌', 'Save a copy', 'Keep a named snapshot of this game to load later (💾 Saves on the title screen).', '', () => { close(); void this.saveCopyNow(); }),
       tile('🏠', 'Title Screen', 'Your game is autosaved.', '', () => { close(); this.title(); }),
       this.online ? tile('🚪', 'Leave online game', 'Go back to the title screen. You can rejoin with the room code.', '', () => { close(); this.leaveOnline(); })
@@ -4216,6 +4218,8 @@ export class App {
         h('label', { class: 'toggle' }, h('div', null, h('b', null, label), h('small', null, text)),
           h('input', { type: 'checkbox', role: 'switch', checked: st[k], onchange: (e: Event) => { setSetting(k, (e.target as HTMLInputElement).checked); if (k === 'sound') { if (settings().sound && settings().volume <= 0) setSetting('volume', 50); applyVolume(); if (settings().sound) sfx.tap(); } render(); } }));
       body.replaceChildren(
+        h('div', { class: 'toggle' }, h('div', null, h('b', null, 'Graphics'), h('small', null, st.graphics === 'fast' ? 'Fast: less grass and foliage at a softer resolution. Smoothest on phones and older computers, and easiest on the battery.' : st.graphics === 'balanced' ? 'Balanced: full scenery at a moderate resolution.' : 'Detailed: dense grass, leaf shadows and full resolution. Needs a capable graphics card.')),
+          h('div', { class: 'seg' }, ...(['fast', 'balanced', 'detailed'] as const).map((g) => h('button', { class: st.graphics === g ? 'sel' : '', 'aria-pressed': String(st.graphics === g), onclick: () => { setSetting('graphics', g); this.engine.setQuality(g); render(); } }, g[0].toUpperCase() + g.slice(1))))),
         toggle('sound', 'Sound effects', 'Dice, hits and fanfares (synthesized, no downloads).'),
         this.soundControls(render),
         toggle('fastDice', 'Fast dice', 'Shorter dice-roll animations for quicker turns.'),

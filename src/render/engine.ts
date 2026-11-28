@@ -20,7 +20,6 @@ export class Engine {
 
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: !isMobile || devicePixelRatio < 2, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.75 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -32,7 +31,7 @@ export class Engine {
     addEventListener('resize', () => this.resize());
     // orientation changes on iOS report the new size a beat later
     addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
-    this.resize();
+    this.setQuality('balanced');
     this.renderer.setAnimationLoop(() => this.frame());
     // Save battery: stop rendering while the tab/app is in the background.
     document.addEventListener('visibilitychange', () => {
@@ -55,6 +54,13 @@ export class Engine {
     });
   }
   private lost = false;
+
+  /** Render resolution for a graphics setting: sharper costs more, and phone screens are dense enough that less still looks fine. */
+  setQuality(q: 'fast' | 'balanced' | 'detailed') {
+    const cap = { fast: isMobile ? 1.25 : 1, balanced: 1.5, detailed: isMobile ? 1.75 : 2 }[q];
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, cap));
+    this.resize();
+  }
 
   /** Start drawing again after the tab was hidden or the graphics came back. */
   private resume() {

@@ -1,8 +1,11 @@
 // Per-device preferences. Storage can be unavailable (private mode), so every access is guarded.
-export interface Settings { sound: boolean; /** Sound volume, 0–100. */ volume: number; fastDice: boolean; reduceMotion: boolean; doubleTapTravel: boolean; fastBattle: boolean; followerPrompt: boolean; turnPing: boolean; /** System notifications for turns (if the browser allows them). */ alerts: boolean }
+/** How much detail the 3D scenes draw: Fast suits phones and older computers. */
+export type Graphics = 'fast' | 'balanced' | 'detailed';
+export interface Settings { graphics: Graphics; sound: boolean; /** Sound volume, 0–100. */ volume: number; fastDice: boolean; reduceMotion: boolean; doubleTapTravel: boolean; fastBattle: boolean; followerPrompt: boolean; turnPing: boolean; /** System notifications for turns (if the browser allows them). */ alerts: boolean }
 
 const KEY = 'creature-circuit-settings-v1';
 const defaults: Settings = {
+  graphics: typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) ? 'fast' : 'balanced',
   sound: true,
   volume: 80,
   fastDice: false,
